@@ -1,0 +1,35 @@
+name: Cloud PC
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+    - name: Setup User + RDP
+      run: |
+        net user runneradmin Passw0rd! /add
+        net localgroup administrators runneradmin /add
+        reg add "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Terminal Server" /v fDenyTSConnections /t REG_DWORD /d 0 /f
+        netsh advfirewall firewall set rule group="remote desktop" new enable=Yes
+        net start TermService
+
+    - name: Install Tailscale
+      run: |
+        Invoke-WebRequest https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe -OutFile tailscale.exe
+        Start-Process tailscale.exe -ArgumentList "/S" -Wait
+
+    - name: Start Tailscale
+      run: |
+        & "C:\Program Files\Tailscale\tailscale.exe" up --authkey=${{ secrets.TS_AUTHKEY }}
+
+    - name: Show IP
+      run: |
+        & "C:\Program Files\Tailscale\tailscale.exe" ip
+
+    - name: Keep Alive
+      run: |
+        ping -t localhost
